@@ -1,5 +1,7 @@
 package com.example.mobilebackend;
 
+import com.example.mobilebackend.model.Usuario;
+import com.example.mobilebackend.repository.UsuarioRepository;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,6 +37,10 @@ class ApiIntegracionTest {
 
     @Autowired
     private MockMvc mvc;
+
+    // Solo para desactivar cuentas: la API no tiene un endpoint para eso.
+    @Autowired
+    private UsuarioRepository usuarioRepository;
 
     // ---------- Autenticación ----------
 
@@ -199,6 +205,40 @@ class ApiIntegracionTest {
         mvc.perform(delete("/api/oportunidades/" + id)).andExpect(status().isNoContent());
         mvc.perform(get("/api/oportunidades/" + id + "/seguimientos")).andExpect(status().isNotFound());
         mvc.perform(delete("/api/eventos/" + evento)).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void elEncargadoSePuedeCambiarPorOtroUsuarioActivo() throws Exception {
+        long ana = registrar(unico("ana"));
+        long luis = crear("/api/auth/registro", registro("Luis Rojas", unico("luis") + "@ejemplo.cl", "clave1234"));
+        long evento = crearEvento(crearOrganizacion(unico("Org")), FECHA_EVENTO);
+        long id = crearOportunidad(evento, ana, "Stand dental");
+
+        enviar(put("/api/oportunidades/" + id).header("X-Usuario-Id", ana),
+                oportunidad(evento, luis, "Stand dental", null))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.responsableId").value(luis))
+                .andExpect(jsonPath("$.responsableNombre").value("Luis Rojas"));
+
+        enviar(put("/api/oportunidades/" + id), oportunidad(evento, 999_999L, "Stand dental", null))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.responsableId").value("El responsable seleccionado no existe"));
+
+        // Una cuenta inactiva no se puede asignar...
+        Usuario inactivo = usuarioRepository.findById(ana).orElseThrow();
+        inactivo.setActivo(false);
+        usuarioRepository.save(inactivo);
+        enviar(put("/api/oportunidades/" + id), oportunidad(evento, ana, "Stand dental", null))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.responsableId").value("El responsable seleccionado tiene la cuenta inactiva"));
+
+        // ...pero si ya era el encargado, la oportunidad se puede seguir editando sin cambiarlo.
+        Usuario luisInactivo = usuarioRepository.findById(luis).orElseThrow();
+        luisInactivo.setActivo(false);
+        usuarioRepository.save(luisInactivo);
+        enviar(put("/api/oportunidades/" + id), oportunidad(evento, luis, "Stand dental renovado", null))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.responsableId").value(luis));
     }
 
     // ---------- Seguimientos ----------

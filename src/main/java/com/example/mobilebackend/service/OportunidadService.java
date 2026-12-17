@@ -55,7 +55,7 @@ public class OportunidadService {
     public OportunidadDto crear(OportunidadDto dto) {
         Map<String, String> errores = new LinkedHashMap<>();
         Evento evento = buscarEvento(dto.getEventoId(), errores);
-        Usuario responsable = buscarResponsable(dto.getResponsableId(), errores);
+        Usuario responsable = buscarResponsable(dto.getResponsableId(), null, errores);
         validar(dto, errores);
         ValidacionException.lanzarSiHay(errores);
 
@@ -68,15 +68,16 @@ public class OportunidadService {
     }
 
     /**
-     * Actualiza la oportunidad. La fecha de detección no cambia. Si cambió el estado,
-     * queda el registro "Cambio de estado" en el historial, a nombre de usuarioId (opcional).
+     * Actualiza la oportunidad. La fecha de detección no cambia. El responsable (encargado)
+     * se puede cambiar por otro usuario activo. Si cambió el estado, queda el registro
+     * "Cambio de estado" en el historial, a nombre de usuarioId (opcional).
      */
     @Transactional
     public OportunidadDto actualizar(Long id, OportunidadDto dto, Long usuarioId) {
         Oportunidad oportunidad = obtener(id);
         Map<String, String> errores = new LinkedHashMap<>();
         Evento evento = buscarEvento(dto.getEventoId(), errores);
-        Usuario responsable = buscarResponsable(dto.getResponsableId(), errores);
+        Usuario responsable = buscarResponsable(dto.getResponsableId(), oportunidad.getResponsable(), errores);
         Usuario autor = buscarAutor(usuarioId, errores);
         validar(dto, errores);
         ValidacionException.lanzarSiHay(errores);
@@ -130,13 +131,20 @@ public class OportunidadService {
         return evento;
     }
 
-    private Usuario buscarResponsable(Long responsableId, Map<String, String> errores) {
+    /**
+     * Solo se puede asignar a un usuario activo. Si la oportunidad conserva su encargado
+     * actual ({@code actual}), se acepta aunque esa cuenta se haya desactivado después,
+     * para poder seguir editando sus otros datos.
+     */
+    private Usuario buscarResponsable(Long responsableId, Usuario actual, Map<String, String> errores) {
         if (responsableId == null) {
             return null;
         }
         Usuario responsable = usuarioRepository.findById(responsableId).orElse(null);
         if (responsable == null) {
             errores.put("responsableId", "El responsable seleccionado no existe");
+        } else if (!responsable.isActivo() && (actual == null || !actual.getId().equals(responsableId))) {
+            errores.put("responsableId", "El responsable seleccionado tiene la cuenta inactiva");
         }
         return responsable;
     }
