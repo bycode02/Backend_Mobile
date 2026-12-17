@@ -24,6 +24,7 @@ Repositorio de la app Android: https://github.com/bycode02/Caso_DSY1105_007D_Ges
   comuna, región, público esperado y condiciones de participación.
 - **Oportunidades:** registro, edición y eliminación, asociadas a un evento y a un responsable,
   con tipo, prioridad, potencial, estado y observaciones. Admite búsqueda y filtros.
+  Al editarla se puede cambiar el responsable (encargado) por otro usuario activo.
 - **Seguimiento e historial:** acciones de seguimiento de cada oportunidad (llamada, reunión,
   envío de propuesta, etc.), con próxima acción y fecha. Al registrar una acción se puede
   cambiar el estado de la oportunidad en la misma operación.
@@ -93,7 +94,7 @@ Todas las fechas viajan como milisegundos (`Long`).
 | GET | `/api/oportunidades` | Lista las oportunidades, con filtros opcionales (ver abajo) |
 | GET | `/api/oportunidades/{id}` | Busca una oportunidad |
 | POST | `/api/oportunidades` | Crea una oportunidad |
-| PUT | `/api/oportunidades/{id}` | Actualiza una oportunidad. El header opcional `X-Usuario-Id` indica quién hizo el cambio de estado |
+| PUT | `/api/oportunidades/{id}` | Actualiza una oportunidad. El header opcional `X-Usuario-Id` indica quién hizo el cambio de estado. Permite cambiar el responsable (`responsableId`) por otro usuario activo |
 | DELETE | `/api/oportunidades/{id}` | Elimina una oportunidad |
 
 Filtros de `GET /api/oportunidades` (todos opcionales): `texto`, `estado`, `tipo`, `prioridad`,
